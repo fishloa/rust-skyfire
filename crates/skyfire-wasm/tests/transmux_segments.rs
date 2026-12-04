@@ -81,7 +81,8 @@ fn init_and_media_reparse_and_account_all_aus() {
         let mut demux = skyfire_ts::TsDemux::new();
         demux.feed(&data);
         demux.finish();
-        let mut video_track_ids: std::collections::HashSet<transmux::TrackId> = Default::default();
+        let mut video_track_ids: std::collections::HashSet<broadcast_core::ids::TrackId> =
+            Default::default();
         let mut all_events: Vec<skyfire_ts::DemuxEvent> = Vec::new();
         while let Some(ev) = demux.poll_event() {
             all_events.push(ev);
@@ -108,14 +109,14 @@ fn init_and_media_reparse_and_account_all_aus() {
 
     // Init segment: every top-level box parses via transmux.
     let init = bridge.video_init_segment();
-    for result in transmux::box_iter(&init) {
-        let (_box_ref, _consumed) = result.expect("init box must parse successfully");
+    for result in isobmff::BoxIter::new(&init) {
+        result.expect("init box must parse successfully");
     }
 
     let mut muxed = 0usize;
     while let Some(seg) = bridge.take_video_media_segment() {
-        for result in transmux::box_iter(&seg.bytes) {
-            let (_box_ref, _consumed) = result.expect("media box must parse successfully");
+        for result in isobmff::BoxIter::new(&seg.bytes) {
+            result.expect("media box must parse successfully");
         }
         muxed += seg.sample_count as usize;
     }

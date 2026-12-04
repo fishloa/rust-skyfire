@@ -1,4 +1,15 @@
-use broadcast_common::traits::Parse;
+use broadcast_core::Parse;
+use broadcast_core::stage::{Instant, Stage};
+use transmux::mux_stage::{MuxInput, MuxOutput};
+
+// PENDING: replace with the rust-broadcast limit profile for a live
+// single-service client once it ships.
+fn segmenter_pending_limits() -> transmux::segmenter::PendingLimits {
+    transmux::segmenter::PendingLimits {
+        max_samples: std::num::NonZeroUsize::new(1 << 16).expect("non-zero"),
+        max_bytes: std::num::NonZeroUsize::new(64 << 20).expect("non-zero"),
+    }
+}
 use skyfire_ts::{AudioCodec, DemuxEvent, SubtitleKind, TrackKind, TrackMeta};
 use skyfire_ts::{audio_codec_str, video_codec_str};
 use transmux::{DiscontinuityKind, InputDegradation};
@@ -26,9 +37,9 @@ use crate::helpers::{
 pub struct SkyfireBridge {
     demux: skyfire_ts::TsDemux,
     /// track_id → TrackMeta
-    tracks: std::collections::HashMap<transmux::TrackId, TrackMeta>,
+    tracks: std::collections::HashMap<broadcast_core::ids::TrackId, TrackMeta>,
     /// Track ID of the first video track seen.
-    video_track_id: Option<transmux::TrackId>,
+    video_track_id: Option<broadcast_core::ids::TrackId>,
     /// Cached WebCodecs video config.
     cached_video_config: Option<CachedVideoConfig>,
     /// Selected audio PID.
@@ -347,8 +358,10 @@ impl SkyfireBridge {
     #[wasm_bindgen]
     pub fn take_video_media_segment(&mut self) -> Option<WasmMediaSegment> {
         if let Some(ref mut seg) = self.segmenter {
-            for bytes in seg.take_ready() {
-                self.ready_segments.push_back(bytes);
+            while let Some(out) = seg.poll() {
+                if let MuxOutput::Segment(so) = out {
+                    self.ready_segments.push_back(so.bytes.to_vec());
+                }
             }
         }
         let bytes = self.ready_segments.pop_front()?;
@@ -403,7 +416,7 @@ impl SkyfireBridge {
         self.demux.finish();
         self.drain_events();
         if let Some(ref mut seg) = self.segmenter
-            && let Err(e) = seg.flush()
+            && let Err(e) = seg.feed(MuxInput::Flush, Instant::ZERO)
         {
             self.segmenter_error_count += 1;
             eprintln!("[skyfire-wasm] segmenter flush error: {e}");
@@ -539,8 +552,10 @@ impl SkyfireBridge {
     fn apply_action(&mut self, action: EventAction) {
         if action.mark_segmenter_discontinuity
             && let Some(ref mut seg) = self.segmenter
+            && let Err(e) = seg.feed(MuxInput::Discontinuity { track: None }, Instant::ZERO)
         {
-            seg.mark_discontinuity();
+            self.segmenter_error_count += 1;
+            eprintln!("[skyfire-wasm] segmenter discontinuity error: {e}");
         }
         if action.reset_decoders {
             self.audio_decoder.reset();
@@ -632,8 +647,9 @@ impl SkyfireBridge {
             let ts = transmux::TrackSpec::new(track_id, track.timescale, track.config.clone());
             if let Ok(seg) = transmux::Segmenter::new(
                 vec![ts],
-                broadcast_common::timescale!(90_000),
+                broadcast_core::timescale!(90_000),
                 core::time::Duration::from_secs(2),
+                segmenter_pending_limits(),
             ) {
                 self.segmenter = Some(seg);
             }
@@ -662,7 +678,7 @@ impl SkyfireBridge {
         self.tracks.insert(track.track_id, meta);
     }
 
-    fn on_sample(&mut self, track_id: transmux::TrackId, sample: transmux::Sample) {
+    fn on_sample(&mut self, track_id: broadcast_core::ids::TrackId, sample: transmux::Sample) {
         let meta = match self.tracks.get(&track_id).cloned() {
             Some(m) => m,
             None => return,
@@ -711,7 +727,13 @@ impl SkyfireBridge {
                     bytes: sample.data.to_vec(),
                 });
                 if let Some(ref mut seg) = self.segmenter
-                    && let Err(e) = seg.push(track_id, sample)
+                    && let Err(e) = seg.feed(
+                        MuxInput::Sample {
+                            track: track_id,
+                            sample,
+                        },
+                        Instant::ZERO,
+                    )
                 {
                     self.segmenter_error_count += 1;
                     eprintln!("[skyfire-wasm] segmenter push error: {e}");

@@ -478,7 +478,7 @@ fn codec_strings_consistent_across_public_apis() {
 /// size, and pixel colour.
 #[test]
 fn bridge_subtitle_composite_red_region() {
-    use broadcast_common::traits::Parse;
+    use broadcast_core::Parse;
 
     // Build a minimal DVB subtitle display set PES data field.
     // Contains DDS, CLUT (index 1 = near-red), region comp (32x16),

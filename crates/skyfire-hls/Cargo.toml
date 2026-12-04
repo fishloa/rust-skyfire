@@ -7,6 +7,7 @@ rust-version.workspace = true
 repository.workspace = true
 
 [dependencies]
+broadcast-core = "0.1"
 skyfire-ts = { workspace = true }
 transmux = { workspace = true }
 

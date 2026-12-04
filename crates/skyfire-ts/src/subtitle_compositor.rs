@@ -5,7 +5,7 @@
 //! end-of-display-set), then composites CLUT palette + object pixel data
 //! into per-region RGBA buffers placed on the display page.
 
-use broadcast_common::{Parse, Serialize};
+use broadcast_core::{Parse, Serialize};
 use dvb_subtitle::{AnySegment, PesDataField};
 use dvb_subtitle::{
     ClutDefinitionSegment, DataType, ObjectCodingMethod, ObjectDataPayload, ObjectDataSegment,
