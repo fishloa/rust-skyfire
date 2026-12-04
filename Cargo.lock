@@ -21,9 +21,9 @@ dependencies = [
 
 [[package]]
 name = "anstream"
-version = "1.0.0"
+version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "824a212faf96e9acacdbd09febd34438f8f711fb84e09a8916013cd7815ca28d"
+checksum = "85c097ce94629611e0a15ef1078a2fe2ce3b4a0f4b44708e85eeb09dd5f188eb"
 dependencies = [
  "anstyle",
  "anstyle-parse",
@@ -36,37 +36,37 @@ dependencies = [
 
 [[package]]
 name = "anstyle"
-version = "1.0.14"
+version = "1.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "940b3a0ca603d1eade50a4846a2afffd5ef57a9feac2c0e2ec2e14f9ead76000"
+checksum = "6c7a9e344b352bef7873e51ff425c2f90d5aa2a252db2b84289c93ff30beb3d7"
 
 [[package]]
 name = "anstyle-parse"
-version = "1.0.0"
+version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "52ce7f38b242319f7cabaa6813055467063ecdc9d355bbb4ce0c68908cd8130e"
+checksum = "a0571a23d2188b4aae7adc1df454cc81d6232cf37674fa717ac119f6c74d0dc1"
 dependencies = [
  "utf8parse",
 ]
 
 [[package]]
 name = "anstyle-query"
-version = "1.1.5"
+version = "1.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "40c48f72fd53cd289104fc64099abca73db4166ad86ea0b4341abe65af83dadc"
+checksum = "76a5cf9d05ffa9c878c447b33b069605e890ebcd36d2761f86367873c2ecaa7f"
 dependencies = [
- "windows-sys",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
 name = "anstyle-wincon"
-version = "3.0.11"
+version = "3.0.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "291e6a250ff86cd4a820112fb8898808a366d8f9f58ce16d1f538353ad55747d"
+checksum = "2c2d00c1b2d84cef823d89d4da02ad8ff1e76c969e029da990b40f16dc834221"
 dependencies = [
  "anstyle",
  "once_cell_polyfill",
- "windows-sys",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -170,12 +170,26 @@ dependencies = [
 ]
 
 [[package]]
-name = "broadcast-common"
-version = "14.0.0"
+name = "broadcast-bitstream"
+version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "31202a938d0d1a4980db26635ed37be7b452c62453069974bc03f27d048d36e2"
+checksum = "f194c22a2ba190f90d90b3a7ed2235e56affb8f4737eb8878b52d542a0804f4c"
+dependencies = [
+ "broadcast-core",
+ "isobmff",
+ "memchr",
+ "serde",
+ "thiserror",
+]
+
+[[package]]
+name = "broadcast-common"
+version = "15.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "881af0f61726285b43fd5ac6a69b3e9939717a5d00d7bafca9c0cbb474a2f91e"
 dependencies = [
  "base64",
+ "broadcast-core",
  "erased-serde",
  "hex",
  "iso-639",
@@ -186,12 +200,22 @@ dependencies = [
 ]
 
 [[package]]
-name = "broadcast-dash"
-version = "0.3.0"
+name = "broadcast-core"
+version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "648d2a4bde2be5c081fd6f1f1e539f455b798380295f3c043904b7468fa2080c"
+checksum = "1ab10c2fe0ba3ed2ac9d77fedeaa6ad6c430b6adc391e4c3d1439656d30dbb8c"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "broadcast-dash"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6558e6c6afdc3ed37259e5e4855f756bd5cbc8f30e5493fe05817bf3ef277d11"
 dependencies = [
  "broadcast-common",
+ "broadcast-core",
  "jiff",
  "quick-xml",
  "thiserror",
@@ -199,23 +223,47 @@ dependencies = [
 
 [[package]]
 name = "broadcast-hls"
-version = "0.9.0"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7dd01c0bbba0f304b14aa3e8f9c226e389c8f37057b03ab6e0622c2e725c5f94"
+checksum = "f938bb70e7a2b775721cb0b0cb2cee51f7ffed956b256c4bcd6f7e4a2126d2d8"
 dependencies = [
  "broadcast-common",
+ "broadcast-core",
  "jiff",
  "serde",
  "thiserror",
 ]
 
 [[package]]
-name = "broadcast-smooth"
-version = "0.3.0"
+name = "broadcast-matroska"
+version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee6eca5d4172b47e346563b49151c393dd5f746931ae03a2668ed8fd5394f9f0"
+checksum = "1da78b76738ac0d826aef290c6deee68311fde036e6d5b0792a7676e349a813b"
+dependencies = [
+ "broadcast-core",
+ "bytes",
+ "serde",
+ "thiserror",
+]
+
+[[package]]
+name = "broadcast-net"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "534d40ec316eccb5c77947f83479a5453efcf0682660d7a9d669201e62e17e55"
+dependencies = [
+ "broadcast-core",
+ "thiserror",
+]
+
+[[package]]
+name = "broadcast-smooth"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e462417be58fef724831b13ac79dbc850a4be228db197dacff0a6bbe727dc12b"
 dependencies = [
  "broadcast-common",
+ "broadcast-core",
  "thiserror",
 ]
 
@@ -259,11 +307,11 @@ dependencies = [
 
 [[package]]
 name = "cc-data"
-version = "0.11.0"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c2f232198cddb2fd25e772728d06b85c0f8fa0bec200d6e2abec3c2b6b7e7048"
+checksum = "df9426718916b18e03aec8c31d37682c1e179392ff56192731962e551fcbd43c"
 dependencies = [
- "broadcast-common",
+ "broadcast-core",
  "serde",
  "thiserror",
 ]
@@ -287,9 +335,9 @@ dependencies = [
 
 [[package]]
 name = "clap"
-version = "4.6.9"
+version = "4.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "844c5c0b65be192cb68d570cca1b21a6444431d24e39c084dc0336177015337c"
+checksum = "50066ca966813ca8957ee15361752f19424a8ff620dbe9c8993d9f99d99b04b3"
 dependencies = [
  "clap_builder",
  "clap_derive",
@@ -297,9 +345,9 @@ dependencies = [
 
 [[package]]
 name = "clap_builder"
-version = "4.6.7"
+version = "4.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ec0797fb7aeb1406c84efac526901f7ec3ead2124f946b494e72879d4b54704d"
+checksum = "a0ed97c96ef4efb3cc84e09fa388df4463e7cc3224ec38d7b1d9e45749333590"
 dependencies = [
  "anstream",
  "anstyle",
@@ -327,9 +375,9 @@ checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
 name = "colorchoice"
-version = "1.0.5"
+version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1d07550c9036bf2ae0c684c4297d503f838287c83c53686d05370d0e139ae570"
+checksum = "8f7f11958434c85b6efac08f8299dc08bd263184ce080232e2168940cda4368e"
 
 [[package]]
 name = "core_detect"
@@ -354,9 +402,9 @@ dependencies = [
 
 [[package]]
 name = "crc32fast"
-version = "1.5.5"
+version = "1.5.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2b929dd2a135771f40afabd1073f85eed59c800b7c61901e5c254270497dad64"
+checksum = "fd9ae8fcb3ea71b0b26338b4ffb13006bb175de8fd07921089a906ce7e5e6945"
 dependencies = [
  "cfg-if",
 ]
@@ -387,11 +435,12 @@ checksum = "6184e33543162437515c2e2b48714794e37845ec9851711914eec9d308f6ebe8"
 
 [[package]]
 name = "dvb-si"
-version = "16.0.0"
+version = "17.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4e2f49212ceb3a272b4033fef0220936402a14e3de7703b9029c80050fb7b3c7"
+checksum = "daecc69ca61b1ba25d5159eb625ed70bc95328ed286106a6edfdee61b3e82033"
 dependencies = [
  "broadcast-common",
+ "broadcast-core",
  "bytes",
  "encoding_rs",
  "jiff",
@@ -402,11 +451,11 @@ dependencies = [
 
 [[package]]
 name = "dvb-subtitle"
-version = "0.10.0"
+version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "402439568ba4e970391a51242888ab4f3b10e6cd6b653bbed88149c1508d6b06"
+checksum = "e84b520609c207eeedf3d1d358c9d6a23ca2805991f88695ccc1190f280ed9e4"
 dependencies = [
- "broadcast-common",
+ "broadcast-core",
  "serde",
  "thiserror",
 ]
@@ -435,12 +484,6 @@ dependencies = [
  "serde_core",
  "typeid",
 ]
-
-[[package]]
-name = "fallible-iterator"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2acce4a10f12dc2fb14a218589d4f1f62ef011b2d0cc4b3cb1bba8e94da14649"
 
 [[package]]
 name = "flate2"
@@ -499,9 +542,9 @@ checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
 name = "http"
-version = "1.5.0"
+version = "1.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "918d3568bebf352712bc2ef3d46a8bcf1a75b373be6539de198e9105cbbf9ce0"
+checksum = "a07dc2d082802d1782faa5b3c8ac252f3a4fc89f51e76c3f37dc2d1a5b857c05"
 dependencies = [
  "bytes",
  "itoa",
@@ -553,9 +596,9 @@ dependencies = [
 
 [[package]]
 name = "hyper"
-version = "1.12.0"
+version = "1.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2c3e324da4c95177d6291d4c8730197c0d1822f8a9766814a4a44fa5ab797c9c"
+checksum = "229c6ff5584df4c6becbfe00567128bac768c8cd32ebc8a8366bd81ed072e8f3"
 dependencies = [
  "atomic-waker",
  "bytes",
@@ -607,6 +650,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ad7d3f647f560b2e5c7d7da6d9326223893247feb3e086a388a14654683aa2f2"
 
 [[package]]
+name = "isobmff"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2245269bec1b5fdec253a82f4ceda3c97f5030eae3e5f7cc662a637f88d18020"
+dependencies = [
+ "broadcast-core",
+ "serde",
+ "thiserror",
+]
+
+[[package]]
 name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -614,9 +668,9 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "jiff"
-version = "1.0.2"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c5e77cbfb9fff4798e283c2d69dff39fc2c45e7da017e5ce95b654e46ea41236"
+checksum = "379ed44bd4e16d3926160e2b3a78b79ca0952ef5c037f124f554842ba272ef92"
 dependencies = [
  "jiff-core",
  "jiff-static",
@@ -628,18 +682,18 @@ dependencies = [
 
 [[package]]
 name = "jiff-core"
-version = "1.0.1"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b6b46a105a9874634dd96231021526bf24ca04955a5998c59a9c7666e634b7b8"
+checksum = "0df46fc314b4f458aee614afcd8676ed6cb3637413aa359d47d2646cbc038b79"
 dependencies = [
  "log",
 ]
 
 [[package]]
 name = "jiff-static"
-version = "1.0.2"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e9067a0b23e5be3147d56b2dcf652b18e6b1364caca93fb157653b6fbcab23a9"
+checksum = "27b729c549d3efb5855b3c80b0ee8ee1850d56330a127382fe2760965741c1f3"
 dependencies = [
  "jiff-core",
  "proc-macro2",
@@ -701,50 +755,43 @@ checksum = "20521a903f02b0a573cd6840e9d0a5a0cc043d361fe924092cd70f8556cc9c4a"
 dependencies = [
  "libc",
  "wasi",
- "windows-sys",
-]
-
-[[package]]
-name = "mp4-emsg"
-version = "0.9.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "127f6ab8276ed9fa2cd39c5e92601d6939c8d501c1c647fd20ad938314f0c592"
-dependencies = [
- "broadcast-common",
- "serde",
- "thiserror",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "mpeg-pes"
-version = "0.10.0"
+version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6940c976dd357075b4f7f5bc94d95c1c0ee725ea8363e8478dce35d6bcb5ef8f"
+checksum = "bc4b6e8207ee1ebfb199a6b161d998d69533b77e5e7df330a7702189e637428b"
 dependencies = [
  "broadcast-common",
+ "broadcast-core",
  "serde",
  "thiserror",
 ]
 
 [[package]]
 name = "mpeg-ps"
-version = "0.10.0"
+version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3d807a478ac00bb24eb0edef5182637260e93d6c5763f433add560dbe2a45a88"
+checksum = "5a7684f518091648d1584733a4bb2c5bd9eb07c93e46a8e933bf036cd2209da0"
 dependencies = [
  "broadcast-common",
+ "broadcast-core",
  "mpeg-pes",
+ "mpeg-ts",
  "serde",
  "thiserror",
 ]
 
 [[package]]
 name = "mpeg-ts"
-version = "0.10.0"
+version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9163043e40f164bf85cdfb4badee36f13de8b092b2609a39d370e51d9151f7df"
+checksum = "c027bd29c533a57abe54cd1acefdfc29fd446c2f36cd27242a8454631f903a2b"
 dependencies = [
  "broadcast-common",
+ "broadcast-core",
  "bytes",
  "serde",
  "thiserror",
@@ -814,9 +861,9 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.18"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "portable-atomic"
@@ -901,22 +948,26 @@ checksum = "cab834c73d247e67f4fae452806d17d3c7501756d98c8808d7c9c7aa7d18f973"
 
 [[package]]
 name = "rtmp-runtime"
-version = "0.12.0"
+version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dcc6d12b8aa89b49ea42d4ae2acec1099ca60541c4d387bb2bee1bf72c8ee9a7"
+checksum = "360f7d81209213f520d510376260869cd691d40a0a8b0b87e8f7310319854063"
 dependencies = [
  "broadcast-common",
+ "broadcast-core",
+ "broadcast-net",
  "subtle",
  "thiserror",
 ]
 
 [[package]]
 name = "rtp-packet"
-version = "0.9.0"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65bab042f45058e8b0fcb83bd6861b4db7ed89479d71f57d647d2050d7f46c05"
+checksum = "f61f5cb98b27b431bf4565886ad8213a8cd884bf41edc58d401c4bd070c0bb47"
 dependencies = [
  "broadcast-common",
+ "broadcast-core",
+ "mpeg-ts",
  "serde",
  "thiserror",
 ]
@@ -938,18 +989,6 @@ name = "scopeguard"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
-
-[[package]]
-name = "sdp-types"
-version = "0.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bef408d5c8c27b151ef7cc88b34636ea95fcfbff66bbc04c2621960a2ea735d3"
-dependencies = [
- "bstr",
- "fallible-iterator",
- "hex",
- "thiserror",
-]
 
 [[package]]
 name = "serde"
@@ -1042,6 +1081,7 @@ name = "skyfire-cli"
 version = "0.5.5"
 dependencies = [
  "assert_cmd",
+ "broadcast-core",
  "clap",
  "serde",
  "serde_json",
@@ -1053,7 +1093,7 @@ dependencies = [
 name = "skyfire-core"
 version = "0.5.5"
 dependencies = [
- "broadcast-common",
+ "broadcast-core",
  "skyfire-ac3",
  "skyfire-sync",
  "skyfire-ts",
@@ -1064,6 +1104,7 @@ dependencies = [
 name = "skyfire-hls"
 version = "0.5.5"
 dependencies = [
+ "broadcast-core",
  "skyfire-ts",
  "transmux",
 ]
@@ -1095,10 +1136,12 @@ version = "0.5.5"
 name = "skyfire-ts"
 version = "0.5.5"
 dependencies = [
- "broadcast-common",
+ "broadcast-bitstream",
+ "broadcast-core",
  "dvb-si",
  "dvb-subtitle",
  "flate2",
+ "isobmff",
  "skyfire-ac3",
  "transmux",
 ]
@@ -1107,8 +1150,9 @@ dependencies = [
 name = "skyfire-wasm"
 version = "0.5.5"
 dependencies = [
- "broadcast-common",
+ "broadcast-core",
  "dvb-subtitle",
+ "isobmff",
  "skyfire-ac3",
  "skyfire-core",
  "skyfire-mpa",
@@ -1136,7 +1180,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
 dependencies = [
  "libc",
- "windows-sys",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1255,7 +1299,7 @@ dependencies = [
  "pin-project-lite",
  "socket2",
  "tokio-macros",
- "windows-sys",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1334,30 +1378,31 @@ dependencies = [
 
 [[package]]
 name = "transmux"
-version = "0.33.0"
+version = "0.34.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3a45f82b198d4928202e19f94c00cef2a388da9d959e15fd55975925fe1687d6"
+checksum = "5e3d241dc9b10ebcb28b93c6c3300035166dc1554e99273a942ed382bb294a66"
 dependencies = [
  "aes",
+ "broadcast-bitstream",
  "broadcast-common",
+ "broadcast-core",
  "broadcast-dash",
  "broadcast-hls",
+ "broadcast-matroska",
  "broadcast-smooth",
  "bytes",
  "cbc",
  "cc-data",
  "ctr",
  "dvb-si",
+ "isobmff",
  "jiff",
- "memchr",
- "mp4-emsg",
  "mpeg-pes",
  "mpeg-ps",
  "mpeg-ts",
  "quick-xml",
  "rtmp-runtime",
  "rtp-packet",
- "sdp-types",
  "serde",
  "subtle",
  "thiserror",
@@ -1454,12 +1499,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
 
 [[package]]
+name = "windows-link"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4"
+
+[[package]]
 name = "windows-sys"
 version = "0.61.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
 dependencies = [
- "windows-link",
+ "windows-link 0.2.1",
+]
+
+[[package]]
+name = "windows-sys"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eed2df9f5f458664c87437f6758f0d93085b06433bf66b2b84c23c19f3d2012c"
+dependencies = [
+ "windows-link 0.101.0",
 ]
 
 [[package]]
