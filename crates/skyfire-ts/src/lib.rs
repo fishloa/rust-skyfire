@@ -9,13 +9,13 @@
 pub mod mp2_header;
 pub mod subtitle_compositor;
 
-pub use transmux::avc_config::AVCDecoderConfigurationRecord;
+pub use isobmff::avc_config::AVCDecoderConfigurationRecord;
 pub use transmux::ir::DemuxEvent;
 
 /// MPEG-TS packet size in bytes (ISO/IEC 13818-1 §2.4.3.2).
 pub const TS_PACKET_LEN: usize = 188;
 
-use broadcast_common::traits::Serialize as BcSerialize;
+use broadcast_core::Serialize as BcSerialize;
 use dvb_si::descriptors::any::{AnyDescriptor, DescriptorLoop};
 use transmux::pipeline::CodecConfig;
 use transmux::ts_demux::StreamingTsDemux;
@@ -76,7 +76,7 @@ pub fn audio_codec_str(codec: AudioCodec) -> &'static str {
 /// callers that previously duplicated this logic now call here.
 #[must_use]
 pub fn build_avcc_config(record: &AVCDecoderConfigurationRecord) -> (String, Vec<u8>) {
-    let codec = transmux::rfc6381_avc1(
+    let codec = broadcast_bitstream::rfc6381::rfc6381_avc1(
         record.profile_indication,
         record.profile_compatibility,
         record.level_indication,
@@ -266,7 +266,7 @@ fn language_from_descriptors(descriptors: &DescriptorLoop<'_>) -> Option<[u8; 3]
         if let AnyDescriptor::Iso639Language(lang) = item
             && let Some(entry) = lang.entries.first()
         {
-            return Some(entry.language_code.0);
+            return Some(entry.language_code.get());
         }
     }
     None
@@ -316,7 +316,7 @@ fn subtitle_kind_from_descriptors(descriptors: &DescriptorLoop<'_>) -> Option<Su
 /// events, and call `finish()` at end of input.
 ///
 /// ```text
-/// let mut demux = TsDemux::new();
+/// let mut demux = TsDemux::new(broadcast_core::Profile::Embedded);
 /// demux.feed(&chunk);
 /// while let Some(event) = demux.poll_event() { … }
 /// demux.finish();
@@ -328,11 +328,11 @@ pub struct TsDemux {
 }
 
 impl TsDemux {
-    /// Create a new, empty demuxer.
+    /// Create a new, empty demuxer bounded by `profile`'s preset limits.
     #[must_use]
-    pub fn new() -> Self {
+    pub fn new(profile: broadcast_core::Profile) -> Self {
         Self {
-            inner: StreamingTsDemux::new(),
+            inner: StreamingTsDemux::new(transmux::TsDemuxLimits::for_profile(profile)),
             error_count: 0,
         }
     }
@@ -373,12 +373,6 @@ impl TsDemux {
     }
 }
 
-impl Default for TsDemux {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -398,7 +392,7 @@ mod tests {
     /// Feed a fixture through TsDemux; return all events.
     fn demux_fixture(name: &str) -> Vec<DemuxEvent> {
         let data = load_fixture(name);
-        let mut demux = TsDemux::new();
+        let mut demux = TsDemux::new(broadcast_core::Profile::Embedded);
         let mut events = Vec::new();
         for chunk in data.chunks(4096) {
             demux.feed(chunk);
@@ -520,8 +514,8 @@ mod tests {
     fn gulli_15s_audio_and_video_pts_spans_agree_once_scaled_to_90khz() {
         let events = demux_fixture("gulli-15s.ts");
 
-        let mut video_track: Option<(transmux::TrackId, u32)> = None; // (track_id, timescale)
-        let mut audio_track: Option<(transmux::TrackId, u32)> = None;
+        let mut video_track: Option<(broadcast_core::ids::TrackId, u32)> = None; // (track_id, timescale)
+        let mut audio_track: Option<(broadcast_core::ids::TrackId, u32)> = None;
         for ev in &events {
             if let DemuxEvent::TrackAdded(track) = ev {
                 let meta = track_meta(track);
@@ -603,9 +597,9 @@ mod tests {
     fn gulli_15s_track_enumeration() {
         let events = demux_fixture("gulli-15s.ts");
 
-        let mut video_meta: Option<(transmux::TrackId, TrackMeta)> = None;
-        let mut audio_metas: Vec<(transmux::TrackId, TrackMeta)> = Vec::new();
-        let mut subtitle_metas: Vec<(transmux::TrackId, TrackMeta)> = Vec::new();
+        let mut video_meta: Option<(broadcast_core::ids::TrackId, TrackMeta)> = None;
+        let mut audio_metas: Vec<(broadcast_core::ids::TrackId, TrackMeta)> = Vec::new();
+        let mut subtitle_metas: Vec<(broadcast_core::ids::TrackId, TrackMeta)> = Vec::new();
 
         for ev in &events {
             if let DemuxEvent::TrackAdded(track) = ev {
@@ -1018,8 +1012,8 @@ mod tests {
         for name in ["gulli-15s.ts", "france2-8s.ts"] {
             let events = demux_fixture(name);
 
-            let mut video_track: Option<(transmux::TrackId, u32)> = None;
-            let mut audio_track: Option<(transmux::TrackId, u32)> = None;
+            let mut video_track: Option<(broadcast_core::ids::TrackId, u32)> = None;
+            let mut audio_track: Option<(broadcast_core::ids::TrackId, u32)> = None;
             for ev in &events {
                 if let DemuxEvent::TrackAdded(track) = ev {
                     let meta = track_meta(track);

@@ -83,7 +83,7 @@ fn build_histogram(data: &[u8]) -> BTreeMap<u16, u64> {
 }
 
 fn probe(data: &[u8]) -> Option<ProbeResult> {
-    let mut demux = TsDemux::new();
+    let mut demux = TsDemux::new(broadcast_core::Profile::Headend);
     demux.feed(data);
     demux.finish();
 
@@ -206,7 +206,7 @@ struct TrackJson {
 }
 
 fn probe_full(data: &[u8]) -> ProbeJson {
-    let mut demux = TsDemux::new();
+    let mut demux = TsDemux::new(broadcast_core::Profile::Headend);
     demux.feed(data);
     demux.finish();
     let mut video = None;
@@ -270,7 +270,7 @@ struct SubActivity {
 
 fn sub_activity(data: &[u8]) -> SubActivityJson {
     use skyfire_ts::TrackKind;
-    let mut demux = TsDemux::new();
+    let mut demux = TsDemux::new(broadcast_core::Profile::Headend);
     demux.feed(data);
     demux.finish();
     // Map subtitle track_id → (pid, timescale). Subtitle (Data) tracks
@@ -278,7 +278,7 @@ fn sub_activity(data: &[u8]) -> SubActivityJson {
     // conversion point in the codebase (issue #101 review) — no site may
     // convert a raw Sample::pts without supplying its track's real
     // timescale, even where the rescale is a no-op.
-    let mut sub_ids: std::collections::HashMap<transmux::TrackId, (u16, u32)> =
+    let mut sub_ids: std::collections::HashMap<broadcast_core::ids::TrackId, (u16, u32)> =
         std::collections::HashMap::new();
     let mut activity = Vec::new();
     while let Some(ev) = demux.poll_event() {

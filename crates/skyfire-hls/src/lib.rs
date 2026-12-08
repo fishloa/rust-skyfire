@@ -6,9 +6,14 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
 
+use broadcast_core::ids::TrackId;
+use broadcast_core::stage::{Instant, Stage};
 use skyfire_ts::{DemuxEvent, TrackKind, TsDemux, track_meta};
-use transmux::TrackId;
-use transmux::ts_hls::StreamingTsHlsSegmenter;
+use transmux::mux_stage::{MuxInput, MuxOutput, SegmentOut};
+use transmux::segmenter::PendingLimits;
+use transmux::ts_hls::{StreamingTsHlsSegmenter, TsHlsTimings};
+
+const PROFILE: broadcast_core::Profile = broadcast_core::Profile::Server;
 
 /// How a session segments and windows.
 #[derive(Debug, Clone)]
@@ -99,7 +104,7 @@ impl HlsSession {
         let default_td = cfg.target_secs as u64;
         Self {
             cfg,
-            demux: TsDemux::new(),
+            demux: TsDemux::new(PROFILE),
             seg: None,
             pending_specs: Vec::new(),
             known_track_ids: Vec::new(),
@@ -159,11 +164,14 @@ impl HlsSession {
         self.demux.finish();
         self.drain_events();
         if let Some(seg) = self.seg.as_mut() {
-            if let Err(e) = seg.finish() {
+            if let Err(e) = Stage::finish(seg) {
                 self.segmenter_error_count += 1;
                 eprintln!("[skyfire-hls] segmenter finish error: {e}");
             }
-            for ts in seg.take_ready() {
+            while let Some(out) = seg.poll() {
+                let MuxOutput::Segment(ts) = out else {
+                    continue;
+                };
                 Self::store(
                     &mut self.segments,
                     &mut self.next_seq,
@@ -171,7 +179,7 @@ impl HlsSession {
                     &mut self.target_duration,
                     &mut self.discontinuity_sequence,
                     &self.cfg,
-                    ts,
+                    *ts,
                 );
             }
         }
@@ -276,7 +284,7 @@ impl HlsSession {
                                 seg.mark_discontinuity();
                             }
                         }
-                        transmux::DiscontinuityKind::TimelineReanchored => {
+                        transmux::DiscontinuityKind::TimelineReanchored { .. } => {
                             // Corrected per #101 review, item 1: upstream
                             // transmux 0.20 does NOT classify this as
                             // ordinary drift absorption — it is the opposite.
@@ -414,8 +422,10 @@ impl HlsSession {
 
         let seg = match StreamingTsHlsSegmenter::new(
             self.pending_specs.clone(),
-            self.cfg.target_secs,
+            std::time::Duration::from_secs(u64::from(self.cfg.target_secs)),
             self.cfg.window.unwrap_or(6).max(1),
+            PendingLimits::for_profile(PROFILE),
+            TsHlsTimings::for_profile(PROFILE),
         ) {
             Ok(s) => s,
             Err(_) => return,
@@ -437,11 +447,20 @@ impl HlsSession {
             // trait method with the same name/arity, so an unqualified
             // `finish()` call always resolved to the inherent one; retrieval
             // is now exclusively via `take_ready()`.
-            if let Err(e) = seg.push(track_id, sample) {
+            if let Err(e) = seg.feed(
+                MuxInput::Sample {
+                    track: track_id,
+                    sample,
+                },
+                Instant::ZERO,
+            ) {
                 self.segmenter_error_count += 1;
                 eprintln!("[skyfire-hls] segmenter push error: {e}");
             }
-            for ts in seg.take_ready() {
+            while let Some(out) = seg.poll() {
+                let MuxOutput::Segment(ts) = out else {
+                    continue;
+                };
                 Self::store(
                     &mut self.segments,
                     &mut self.next_seq,
@@ -449,7 +468,7 @@ impl HlsSession {
                     &mut self.target_duration,
                     &mut self.discontinuity_sequence,
                     &self.cfg,
-                    ts,
+                    *ts,
                 );
             }
         }
@@ -462,18 +481,18 @@ impl HlsSession {
         target_duration: &mut u64,
         discontinuity_sequence: &mut u64,
         cfg: &HlsConfig,
-        ts: transmux::ts_hls::TsSegment,
+        ts: SegmentOut,
     ) {
         let name = format!("{}{}.ts", cfg.uri_prefix, *next_seq);
         *next_seq += 1;
-        let dur_secs = ts.duration.as_secs_f64();
+        let dur_secs = ts.summary.duration().map_or(0.0, |d| d.as_secs_f64());
         let dur_ceil = dur_secs.ceil() as u64;
         *target_duration = (*target_duration).max(dur_ceil);
         segments.push_back(StoredSegment {
             name,
-            bytes: Arc::new(ts.bytes),
+            bytes: Arc::new(ts.bytes.to_vec()),
             duration: dur_secs,
-            discontinuous: ts.discontinuous,
+            discontinuous: ts.summary.discontinuous,
         });
         if let Some(window) = cfg.window {
             while segments.len() > window {
