@@ -11,4 +11,4 @@ skyfire-ts.workspace = true
 skyfire-ac3.workspace = true
 skyfire-sync.workspace = true
 broadcast-core = "0.1"
-transmux = "0.34"
+transmux = "0.35"

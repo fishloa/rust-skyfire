@@ -1289,7 +1289,9 @@ fn discontinuity_signalled_is_full_reset() {
 #[test]
 fn discontinuity_timeline_reanchored_is_no_reset() {
     assert_eq!(
-        bridge::discontinuity_action(transmux::DiscontinuityKind::TimelineReanchored),
+        bridge::discontinuity_action(transmux::DiscontinuityKind::TimelineReanchored {
+            step: transmux::TimelineStep::new(1801, broadcast_core::timescale!(90_000)),
+        }),
         NONE,
         "a >20ms timeline re-anchor must NOT reset decoders or mark discontinuous \
          (accepted risk; resets on every jittery live wobble are a worse regression)"

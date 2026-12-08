@@ -316,39 +316,23 @@ fn subtitle_kind_from_descriptors(descriptors: &DescriptorLoop<'_>) -> Option<Su
 /// events, and call `finish()` at end of input.
 ///
 /// ```text
-/// let mut demux = TsDemux::new();
+/// let mut demux = TsDemux::new(broadcast_core::Profile::Embedded);
 /// demux.feed(&chunk);
 /// while let Some(event) = demux.poll_event() { … }
 /// demux.finish();
 /// while let Some(event) = demux.poll_event() { … }
 /// ```
-// PENDING: replace with the rust-broadcast limit profile for a live
-// single-service client once it ships. Values are transmux 0.34's crate-doc
-// quickstart example, not tuned for skyfire.
-fn demux_limits() -> transmux::TsDemuxLimits {
-    transmux::TsDemuxLimits::new(
-        std::num::NonZeroUsize::new(1 << 20).expect("non-zero"),
-        4 << 20,
-        64 << 20,
-        4 << 20,
-        1 << 20,
-        512,
-        2048,
-        64 << 20,
-    )
-}
-
 pub struct TsDemux {
     inner: StreamingTsDemux,
     error_count: u64,
 }
 
 impl TsDemux {
-    /// Create a new, empty demuxer.
+    /// Create a new, empty demuxer bounded by `profile`'s preset limits.
     #[must_use]
-    pub fn new() -> Self {
+    pub fn new(profile: broadcast_core::Profile) -> Self {
         Self {
-            inner: StreamingTsDemux::new(demux_limits()),
+            inner: StreamingTsDemux::new(transmux::TsDemuxLimits::for_profile(profile)),
             error_count: 0,
         }
     }
@@ -389,12 +373,6 @@ impl TsDemux {
     }
 }
 
-impl Default for TsDemux {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -414,7 +392,7 @@ mod tests {
     /// Feed a fixture through TsDemux; return all events.
     fn demux_fixture(name: &str) -> Vec<DemuxEvent> {
         let data = load_fixture(name);
-        let mut demux = TsDemux::new();
+        let mut demux = TsDemux::new(broadcast_core::Profile::Embedded);
         let mut events = Vec::new();
         for chunk in data.chunks(4096) {
             demux.feed(chunk);

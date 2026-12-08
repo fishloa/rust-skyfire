@@ -10,11 +10,11 @@ description = "MPEG-TS / HLS demux for Skyfire — elementary streams + PTS extr
 broadcast-core = "0.1"
 dvb-si = "17"
 dvb-subtitle = "0.11"
-isobmff = "0.1"
-broadcast-bitstream = "0.1"
+isobmff = "0.2"
+broadcast-bitstream = "0.2"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 
-transmux = "0.34"
+transmux = "0.35"
 
 [dev-dependencies]
 skyfire-ac3 = { path = "../../crates/skyfire-ac3" }

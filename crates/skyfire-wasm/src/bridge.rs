@@ -2,14 +2,7 @@ use broadcast_core::Parse;
 use broadcast_core::stage::{Instant, Stage};
 use transmux::mux_stage::{MuxInput, MuxOutput};
 
-// PENDING: replace with the rust-broadcast limit profile for a live
-// single-service client once it ships.
-fn segmenter_pending_limits() -> transmux::segmenter::PendingLimits {
-    transmux::segmenter::PendingLimits {
-        max_samples: std::num::NonZeroUsize::new(1 << 16).expect("non-zero"),
-        max_bytes: std::num::NonZeroUsize::new(64 << 20).expect("non-zero"),
-    }
-}
+const PROFILE: broadcast_core::Profile = broadcast_core::Profile::Embedded;
 use skyfire_ts::{AudioCodec, DemuxEvent, SubtitleKind, TrackKind, TrackMeta};
 use skyfire_ts::{audio_codec_str, video_codec_str};
 use transmux::{DiscontinuityKind, InputDegradation};
@@ -118,7 +111,7 @@ impl SkyfireBridge {
         let audio_decoder = skyfire_ac3::IncrementalDecoder::new()
             .unwrap_or_else(|e| wasm_bindgen::throw_str(&format!("build ac3 decoder: {e}")));
         Self {
-            demux: skyfire_ts::TsDemux::new(),
+            demux: skyfire_ts::TsDemux::new(PROFILE),
             tracks: std::collections::HashMap::new(),
             video_track_id: None,
             cached_video_config: None,
@@ -570,7 +563,7 @@ impl SkyfireBridge {
     fn apply_discontinuity(&mut self, kind: DiscontinuityKind) {
         match kind {
             DiscontinuityKind::Signalled => {}
-            DiscontinuityKind::TimelineReanchored => {
+            DiscontinuityKind::TimelineReanchored { .. } => {
                 self.timeline_reanchor_count += 1;
                 eprintln!(
                     "[skyfire-wasm] discontinuity: TimelineReanchored \
@@ -649,7 +642,7 @@ impl SkyfireBridge {
                 vec![ts],
                 broadcast_core::timescale!(90_000),
                 core::time::Duration::from_secs(2),
-                segmenter_pending_limits(),
+                transmux::segmenter::PendingLimits::for_profile(PROFILE),
             ) {
                 self.segmenter = Some(seg);
             }
@@ -933,7 +926,7 @@ impl EventAction {
 pub(crate) fn discontinuity_action(kind: DiscontinuityKind) -> EventAction {
     match kind {
         DiscontinuityKind::Signalled => EventAction::FULL_RESET,
-        DiscontinuityKind::TimelineReanchored => EventAction::NONE,
+        DiscontinuityKind::TimelineReanchored { .. } => EventAction::NONE,
         DiscontinuityKind::BudgetExceeded { .. } => EventAction::FULL_RESET,
         _ => EventAction::FULL_RESET,
     }

@@ -78,7 +78,7 @@ fn init_and_media_reparse_and_account_all_aus() {
             .join("../../fixtures")
             .join("gulli-15s.ts");
         let data = std::fs::read(path).unwrap();
-        let mut demux = skyfire_ts::TsDemux::new();
+        let mut demux = skyfire_ts::TsDemux::new(broadcast_core::Profile::Embedded);
         demux.feed(&data);
         demux.finish();
         let mut video_track_ids: std::collections::HashSet<broadcast_core::ids::TrackId> =

@@ -142,7 +142,7 @@ impl Engine {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            demux: TsDemux::new(),
+            demux: TsDemux::new(broadcast_core::Profile::Embedded),
             tracks: Vec::new(),
             video_track_id: None,
             audio_track_id: None,
@@ -501,7 +501,7 @@ mod tests {
         // Verify consistency: byte-level match against independently-demuxed
         // audio ES bytes decoded the same way.
         let data = load_fixture("gulli-15s.ts");
-        let mut demux2 = TsDemux::new();
+        let mut demux2 = TsDemux::new(broadcast_core::Profile::Embedded);
         let mut audio_track_id2: Option<TrackId> = None;
         let mut expected_audio_es: Vec<u8> = Vec::new();
 
@@ -662,7 +662,7 @@ mod tests {
         // timescale) and assert the clock's anchor equals that value
         // correctly rescaled to 90 kHz — not merely non-zero.
         let data = load_fixture("gulli-15s.ts");
-        let mut demux = TsDemux::new();
+        let mut demux = TsDemux::new(broadcast_core::Profile::Embedded);
         let mut audio_track: Option<(TrackId, u32)> = None; // (track_id, timescale)
         let mut first_raw_pts: Option<i64> = None;
         for chunk in data.chunks(4096) {
@@ -732,7 +732,7 @@ mod tests {
     /// fixture.  Reuses the same demuxing logic as `engine_for_fixture`.
     fn extract_audio_es_ts(name: &str) -> Vec<u8> {
         let data = load_fixture(name);
-        let mut demux = TsDemux::new();
+        let mut demux = TsDemux::new(broadcast_core::Profile::Embedded);
         let mut audio_track_id: Option<TrackId> = None;
         let mut es: Vec<u8> = Vec::new();
         for chunk in data.chunks(4096) {

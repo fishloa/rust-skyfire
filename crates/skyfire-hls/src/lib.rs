@@ -13,22 +13,7 @@ use transmux::mux_stage::{MuxInput, MuxOutput, SegmentOut};
 use transmux::segmenter::PendingLimits;
 use transmux::ts_hls::{StreamingTsHlsSegmenter, TsHlsTimings};
 
-// PENDING: replace with the rust-broadcast limit profile for a live
-// single-service server once it ships.
-fn pending_limits() -> PendingLimits {
-    PendingLimits {
-        max_samples: std::num::NonZeroUsize::new(1 << 16).expect("non-zero"),
-        max_bytes: std::num::NonZeroUsize::new(64 << 20).expect("non-zero"),
-    }
-}
-
-// PENDING: as above. 10 s PCR fill matches the transmux CLI.
-fn ts_hls_timings() -> TsHlsTimings {
-    TsHlsTimings {
-        max_pcr_fill: std::time::Duration::from_secs(10),
-        catch_up_hold: std::time::Duration::from_secs(2),
-    }
-}
+const PROFILE: broadcast_core::Profile = broadcast_core::Profile::Server;
 
 /// How a session segments and windows.
 #[derive(Debug, Clone)]
@@ -119,7 +104,7 @@ impl HlsSession {
         let default_td = cfg.target_secs as u64;
         Self {
             cfg,
-            demux: TsDemux::new(),
+            demux: TsDemux::new(PROFILE),
             seg: None,
             pending_specs: Vec::new(),
             known_track_ids: Vec::new(),
@@ -299,7 +284,7 @@ impl HlsSession {
                                 seg.mark_discontinuity();
                             }
                         }
-                        transmux::DiscontinuityKind::TimelineReanchored => {
+                        transmux::DiscontinuityKind::TimelineReanchored { .. } => {
                             // Corrected per #101 review, item 1: upstream
                             // transmux 0.20 does NOT classify this as
                             // ordinary drift absorption — it is the opposite.
@@ -437,10 +422,10 @@ impl HlsSession {
 
         let seg = match StreamingTsHlsSegmenter::new(
             self.pending_specs.clone(),
-            self.cfg.target_secs,
+            std::time::Duration::from_secs(u64::from(self.cfg.target_secs)),
             self.cfg.window.unwrap_or(6).max(1),
-            pending_limits(),
-            ts_hls_timings(),
+            PendingLimits::for_profile(PROFILE),
+            TsHlsTimings::for_profile(PROFILE),
         ) {
             Ok(s) => s,
             Err(_) => return,
@@ -500,7 +485,7 @@ impl HlsSession {
     ) {
         let name = format!("{}{}.ts", cfg.uri_prefix, *next_seq);
         *next_seq += 1;
-        let dur_secs = ts.summary.duration as f64 / f64::from(ts.summary.timescale.max(1));
+        let dur_secs = ts.summary.duration().map_or(0.0, |d| d.as_secs_f64());
         let dur_ceil = dur_secs.ceil() as u64;
         *target_duration = (*target_duration).max(dur_ceil);
         segments.push_back(StoredSegment {
