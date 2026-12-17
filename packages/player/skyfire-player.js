@@ -15,6 +15,7 @@ export { languageName, resolveLocale } from "./lang.js";
 export { trackSignature, diffTracks, pickFallbackAudio } from "./tracks.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const MAX_DECODER_FAILURES = 3;
 
 /**
  * Decide whether to reconnect a dropped live stream, and how long to wait.
@@ -88,6 +89,8 @@ export class SkyfirePlayer {
     this._videoDecoder = null;
     this._decoderConfigured = false;
     this._sawKeyframe = false;
+    this._decoderFailures = 0;
+    this._decoderGaveUp = false;
 
     // ── MSE video fallback ────────────────────────────────────────────────────
     this._videoPath = null;          // "webcodecs" | "mse" | null
@@ -263,6 +266,7 @@ export class SkyfirePlayer {
 
     this._status("Loading WASM…");
     await initSkyfire();
+    if (this._destroyed) return;
     this.bridge = new SkyfireBridge();
 
     // Apply pre-selected subtitle PID from opts before streaming starts.
@@ -280,6 +284,7 @@ export class SkyfirePlayer {
     let attempt = 0;
 
     for (;;) {
+      if (this._destroyed) return;
       // Progress marker: any video AU consumed during this attempt means the
       // stream was alive, so the next failure starts a fresh budget rather than
       // inheriting one spent hours ago. See reconnectDecision.
@@ -287,6 +292,7 @@ export class SkyfirePlayer {
       try {
         await this._consumeStream(src);
       } catch (e) {
+        if (this._destroyed) return;
         const d = this._isLive
           ? reconnectDecision({
               attempt,
@@ -304,6 +310,7 @@ export class SkyfirePlayer {
         this._fatal("stream failed", e);
         return;
       }
+      if (this._destroyed) return;
       {
         const d = this._isLive
           ? reconnectDecision({
@@ -670,15 +677,17 @@ export class SkyfirePlayer {
   _ensureDecoder(codec) {
     if (this._decoderConfigured) return true;
 
-    this._videoDecoder = new VideoDecoder({
+    const decoder = new VideoDecoder({
       output: (frame) => {
+        this._decoderFailures = 0;
         this._stats.decoded++;
         if (this._firstFrameMs == null) this._firstFrameMs = performance.now();
         this._presentQueue.push({ frame, ts: frame.timestamp });
         this._schedulePresent();
       },
-      error: (e) => { this._fatal("VideoDecoder error", e); },
+      error: (e) => this._onDecoderError(decoder, e),
     });
+    this._videoDecoder = decoder;
 
     const avcc = this.bridge.video_config_description();
     this._videoDecoder.configure({ codec, description: avcc, optimizeForLatency: true });
@@ -687,12 +696,35 @@ export class SkyfirePlayer {
     return true;
   }
 
+  // A closed decoder never reopens, so recovery means a new one that waits for
+  // a keyframe. MAX_DECODER_FAILURES errors with no frame decoded in between
+  // means the stream itself is undecodable here (e.g. field-coded H.264).
+  _onDecoderError(decoder, e) {
+    if (decoder !== this._videoDecoder) return;
+    this._videoDecoder = null;
+    this._decoderConfigured = false;
+    this._sawKeyframe = false;
+    this._decoderFailures++;
+    if (this._decoderFailures >= MAX_DECODER_FAILURES) {
+      this._decoderGaveUp = true;
+      this._fatal("VideoDecoder error", e);
+      return;
+    }
+    console.warn("[skyfire] VideoDecoder error, resuming at next keyframe", e);
+    this._status(`VideoDecoder error (${e?.message || e}) — resuming at next keyframe`);
+  }
+
   _pumpVideoInner() {
     const cs = this.bridge.video_codec();
     if (!cs) return;
+    if (this._decoderGaveUp) {
+      for (const au of this.bridge.take_video_aus()) au.free?.();
+      return;
+    }
     if (!this._ensureDecoder(cs)) return;
 
     for (const au of this.bridge.take_video_aus()) {
+      if (!this._videoDecoder) { au.free?.(); continue; }
       this._stats.aus++;
       const key = au.is_keyframe;
       if (!this._sawKeyframe) {
@@ -707,8 +739,9 @@ export class SkyfirePlayer {
           data: au.bytes,
         }));
       } catch (e) {
-        this._fatal("decode() threw", e);
-        return;
+        au.free?.();
+        this._onDecoderError(this._videoDecoder, e);
+        continue;
       }
       au.free?.();
     }
