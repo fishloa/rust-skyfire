@@ -125,7 +125,11 @@ impl SkyfireBridge {
             audio_decoder,
             mpa_decoder: skyfire_mpa::IncrementalMpaDecoder::new(),
             audio_pcm_pending: Vec::new(),
-            subtitle_compositor: skyfire_ts::subtitle_compositor::CompositorState::new(),
+            // Device, not Embedded: Embedded is the 80 kbyte legacy decoder of
+            // EN 300 743 §5.2.1, which omits the regions of HD (DDS) services.
+            subtitle_compositor: skyfire_ts::subtitle_compositor::CompositorState::new(
+                broadcast_core::Profile::Device,
+            ),
             subtitle_cues_pending: Vec::new(),
             latest_pcr: None,
             ended: false,
@@ -252,6 +256,8 @@ impl SkyfireBridge {
     pub fn select_subtitle(&mut self, pid: Option<u16>) {
         if self.selected_subtitle_pid != pid {
             self.subtitle_cues_pending.clear();
+            self.subtitle_compositor
+                .select(self.subtitle_service_pages(pid));
         }
         self.selected_subtitle_pid = pid;
     }
@@ -305,6 +311,7 @@ impl SkyfireBridge {
                 }
                 .to_string(),
                 language: m.language.map(|l| lang_bytes_to_string(&l)),
+                hard_of_hearing: m.subtitle_service.is_some_and(|s| s.hard_of_hearing),
             })
             .collect();
         subtitles.sort_by_key(|s| s.pid);
@@ -408,6 +415,7 @@ impl SkyfireBridge {
     pub fn flush(&mut self) {
         self.demux.finish();
         self.drain_events();
+        self.subtitle_compositor.finish();
         if let Some(ref mut seg) = self.segmenter
             && let Err(e) = seg.feed(MuxInput::Flush, Instant::ZERO)
         {
@@ -655,7 +663,32 @@ impl SkyfireBridge {
             self.selected_audio_pid = Some(pid);
         }
 
+        self.sync_subtitle_service(&meta);
         self.tracks.insert(track_id, meta);
+    }
+
+    /// The selected subtitle service may be announced, or its subtitling
+    /// descriptor changed, after `select_subtitle`.
+    fn sync_subtitle_service(&mut self, meta: &TrackMeta) {
+        let pages = meta.subtitle_service.map(|s| s.pages);
+        if meta.pid.is_some()
+            && meta.pid == self.selected_subtitle_pid
+            && pages != self.subtitle_service_pages(meta.pid)
+        {
+            self.subtitle_compositor.select(pages);
+        }
+    }
+
+    fn subtitle_service_pages(
+        &self,
+        pid: Option<u16>,
+    ) -> Option<dvb_subtitle::decoder::ServicePages> {
+        let pid = pid?;
+        self.tracks
+            .values()
+            .find(|m| m.pid == Some(pid))
+            .and_then(|m| m.subtitle_service)
+            .map(|s| s.pages)
     }
 
     fn on_track_updated(&mut self, track: transmux::TrackSpec) {
@@ -668,6 +701,7 @@ impl SkyfireBridge {
             let (codec, description) = skyfire_ts::build_avcc_config(&config.config);
             self.cached_video_config = Some(CachedVideoConfig { codec, description });
         }
+        self.sync_subtitle_service(&meta);
         self.tracks.insert(track.track_id, meta);
     }
 

@@ -490,9 +490,9 @@ fn bridge_subtitle_composite_red_region() {
     pes_bytes.extend_from_slice(&[
         0x0F, 0x14, 0x00, 0x01, 0x00, 0x05, 0x10, 0x02, 0xCF, 0x01, 0x1F,
     ]);
-    // CLUT: Y=76 Cr=255 Cb=86 T=255
+    // CLUT: Y=76 Cr=255 Cb=86 T=0 (T is transparency: 0 = opaque)
     pes_bytes.extend_from_slice(&[
-        0x0F, 0x12, 0x00, 0x01, 0x00, 0x08, 0x01, 0x10, 0x01, 0x21, 0x4C, 0xFF, 0x56, 0xFF,
+        0x0F, 0x12, 0x00, 0x01, 0x00, 0x08, 0x01, 0x10, 0x01, 0x21, 0x4C, 0xFF, 0x56, 0x00,
     ]);
     // Region comp: id=1, 32x16, 8-bit, CLUT=1, obj 1 at (0,0)
     pes_bytes.extend_from_slice(&[
@@ -538,7 +538,8 @@ fn bridge_subtitle_composite_red_region() {
     let field =
         dvb_subtitle::PesDataField::parse(&pes_bytes).expect("must parse valid PES data field");
 
-    let mut compositor = skyfire_ts::subtitle_compositor::CompositorState::new();
+    let mut compositor =
+        skyfire_ts::subtitle_compositor::CompositorState::new(broadcast_core::Profile::Device);
     compositor.feed_pes(0x42, Some(900_000), &field);
     let cues = compositor.take_cues();
 
@@ -560,8 +561,8 @@ fn bridge_subtitle_composite_red_region() {
     let mid = (8 * 32 + 16) * 4;
     assert_eq!(
         &region.rgba[mid..mid + 4],
-        &[254u8, 0, 1, 255],
-        "centre pixel must be near-red (BT.601)"
+        &[255u8, 0, 0, 255],
+        "centre pixel must be opaque red"
     );
 
     eprintln!(

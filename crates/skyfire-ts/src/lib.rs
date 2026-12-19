@@ -215,6 +215,21 @@ pub struct TrackMeta {
     /// via [`checked_ticks_90k`] with this value, never assumed to already be
     /// 90 kHz ticks.
     pub timescale: u32,
+    /// The DVB subtitling descriptor's (tag 0x59) first entry, for a
+    /// DVB-subtitle track that carries one.
+    pub subtitle_service: Option<SubtitleService>,
+}
+
+/// One DVB subtitle service, from its subtitling descriptor entry
+/// (ETSI EN 300 468 §6.2.41).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SubtitleService {
+    /// The service's composition and ancillary page ids, which select its
+    /// segments on a PID shared by several services (EN 300 743 §7.2.1).
+    pub pages: dvb_subtitle::decoder::ServicePages,
+    /// `subtitling_type` 0x20..=0x26: subtitles for the hard of hearing
+    /// (EN 300 468 Table 26).
+    pub hard_of_hearing: bool,
 }
 
 /// Build [`TrackMeta`] from a `transmux::TrackSpec`.
@@ -229,7 +244,9 @@ pub fn track_meta(spec: &transmux::TrackSpec) -> TrackMeta {
     let pid = spec.source_pid.map(|p| p.value());
     let descriptors = DescriptorLoop::new(&spec.es_info_descriptors);
 
-    let language = language_from_descriptors(&descriptors);
+    let subtitling = subtitling_entry_from_descriptors(&descriptors);
+    let language = language_from_descriptors(&descriptors)
+        .or_else(|| subtitling.as_ref().map(|e| e.language_code.get()));
 
     let kind = match &spec.config {
         CodecConfig::Avc { .. } => TrackKind::Video(VideoCodec::H264),
@@ -257,7 +274,26 @@ pub fn track_meta(spec: &transmux::TrackSpec) -> TrackMeta {
         kind,
         language,
         timescale: spec.timescale.get(),
+        subtitle_service: subtitling
+            .filter(|_| kind == TrackKind::Subtitle(SubtitleKind::DvbSubtitles))
+            .map(|e| SubtitleService {
+                pages: dvb_subtitle::decoder::ServicePages {
+                    composition_page_id: e.composition_page_id,
+                    ancillary_page_id: e.ancillary_page_id,
+                },
+                hard_of_hearing: e.subtitling_type.is_hard_of_hearing(),
+            }),
     }
+}
+
+/// The first entry of a DVB subtitling descriptor (tag 0x59), if present.
+fn subtitling_entry_from_descriptors(
+    descriptors: &DescriptorLoop<'_>,
+) -> Option<dvb_si::descriptors::subtitling::SubtitlingEntry> {
+    descriptors.iter().flatten().find_map(|item| match item {
+        AnyDescriptor::Subtitling(sub) => sub.entries.first().cloned(),
+        _ => None,
+    })
 }
 
 /// Extract the first ISO 639-2 language code from a descriptor loop (tag 0x0A).
@@ -952,6 +988,36 @@ mod tests {
                 meta.kind
             );
         }
+    }
+
+    #[test]
+    fn arte_subtitle_services_from_subtitling_descriptor() {
+        // ffprobe marks only PID 261 hearing_impaired (subtitling_type 0x2x).
+        let subs: Vec<TrackMeta> = demux_fixture("streams/arte.ts")
+            .iter()
+            .filter_map(|ev| match ev {
+                DemuxEvent::TrackAdded(t) => Some(track_meta(t)),
+                _ => None,
+            })
+            .filter(|m| m.kind == TrackKind::Subtitle(SubtitleKind::DvbSubtitles))
+            .collect();
+        let hoh: Vec<(Option<u16>, bool)> = subs
+            .iter()
+            .map(|m| {
+                (
+                    m.pid,
+                    m.subtitle_service
+                        .expect("subtitling descriptor")
+                        .hard_of_hearing,
+                )
+            })
+            .collect();
+        assert_eq!(
+            hoh,
+            vec![(Some(261), true), (Some(262), false), (Some(263), false)]
+        );
+        let langs: Vec<Option<[u8; 3]>> = subs.iter().map(|m| m.language).collect();
+        assert_eq!(langs, vec![Some(*b"fra"), Some(*b"fra"), Some(*b"deu")]);
     }
 
     #[test]

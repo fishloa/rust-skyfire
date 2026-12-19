@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { languageName, resolveLocale, ISO_639_2B_TO_1 } from "./lang.js";
+import { languageName, resolveLocale, subtitleLabel, ISO_639_2B_TO_1 } from "./lang.js";
 
 // ── ISO 639-2/B (bibliographic) codes must resolve. Real PMTs carry these:
 // fixtures/streams.json has france-2 emitting BOTH "fre" (pid 257) and
@@ -128,4 +128,10 @@ test("resolveLocale falls back to navigator when nothing is declared", () => {
   const el = { getAttribute: () => null, closest: () => null };
   expect(typeof resolveLocale(el)).toBe("string");
   expect(resolveLocale(el).length).toBeGreaterThan(0);
+});
+
+test("subtitleLabel marks hard-of-hearing tracks SDH", () => {
+  expect(subtitleLabel({ language: "fra", hard_of_hearing: false }, 0, "en")).toBe("French");
+  expect(subtitleLabel({ language: "fra", hard_of_hearing: true }, 1, "en")).toBe("French (SDH)");
+  expect(subtitleLabel({ language: null, hard_of_hearing: true }, 2, "en")).toBe("Subtitle 3 (SDH)");
 });

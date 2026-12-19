@@ -103,3 +103,16 @@ export function resolveLocale(el) {
   if (doc) return doc;
   return globalThis.navigator?.language || "en";
 }
+
+/**
+ * Picker label for a subtitle track: its language name (or `Subtitle n`),
+ * marked SDH when the broadcaster flags it for the hard of hearing.
+ * @param {{language?: string|null, hard_of_hearing?: boolean}} track
+ * @param {number} index
+ * @param {string} locale
+ * @returns {string}
+ */
+export function subtitleLabel(track, index, locale) {
+  const name = languageName(track.language, locale) || `Subtitle ${index + 1}`;
+  return track.hard_of_hearing ? `${name} (SDH)` : name;
+}
