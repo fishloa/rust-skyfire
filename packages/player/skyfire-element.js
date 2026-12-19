@@ -2,7 +2,7 @@
 // All UI lives in a Shadow DOM (scoped styles); the engine draws into the shadow
 // canvas and the element owns controls, menus, state overlays, PiP + fullscreen.
 import { SkyfirePlayer } from "./skyfire-player.js";
-import { languageName, resolveLocale } from "./lang.js";
+import { languageName, resolveLocale, subtitleLabel } from "./lang.js";
 
 const TEMPLATE = `
 <div class="stage">
@@ -380,7 +380,7 @@ export class SkyfirePlayerElement extends HTMLElement {
     const sm = menu("subtitle");
     row(sm, "Off", this._selSub == null, () => { this._selSub = null; this.selectSubtitle(null); this._buildMenus(); sm.classList.add("open"); });
     (tl.subtitles || []).forEach((s, i) => {
-      const label = nameFor(s, i, "Subtitle");
+      const label = subtitleLabel(s, i, locale);
       row(sm, label, this._selSub === s.pid, () => { this._selSub = s.pid; this.selectSubtitle(s.pid); this._buildMenus(); sm.classList.add("open"); });
     });
   }

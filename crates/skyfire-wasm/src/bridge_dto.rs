@@ -48,6 +48,8 @@ pub struct WasmSubtitleTrack {
     /// ISO 639-2 language (3 chars), or `None`.
     #[wasm_bindgen(getter_with_clone)]
     pub language: Option<String>,
+    /// Subtitles for the hard of hearing (DVB `subtitling_type` 0x20..=0x26).
+    pub hard_of_hearing: bool,
 }
 
 /// One H.264 video access unit, ready for `VideoDecoder.decode()`.

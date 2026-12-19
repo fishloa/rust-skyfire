@@ -47,12 +47,16 @@ fn subtitle_activity_present_for_france2_absent_for_h264() {
 }
 
 #[test]
-fn france2_probe_reports_three_audio_and_two_subtitles() {
+fn france2_probe_reports_three_audio_and_one_subtitle() {
     let v = probe_json("france2-8s.ts");
     let audio = v["audio"].as_array().unwrap();
     assert_eq!(audio.len(), 3, "france2-8s has 3 audio tracks");
     let subs = v["subtitle"].as_array().unwrap();
-    assert_eq!(subs.len(), 2, "france2-8s has 2 DVB-subtitle tracks");
+    assert_eq!(
+        subs.len(),
+        1,
+        "france2-8s has 1 DVB-subtitle track; PID 0x8e carries only padding_stream PES"
+    );
     // Codec strings are canonical uppercase.
     assert!(
         audio
