@@ -309,10 +309,10 @@ fn expand_8bit(data: &[u8]) -> Vec<u8> {
 
 /// Expand a pixel sub-block to per-pixel CLUT indices.
 fn expand_sub_block(block: &PixelDataSubBlock) -> Vec<u8> {
-    match block.data_type {
-        DataType::CodeString2Bit => expand_2bit(block.data),
-        DataType::CodeString4Bit => expand_4bit(block.data),
-        DataType::CodeString8Bit => expand_8bit(block.data),
+    match block.data_type() {
+        DataType::CodeString2Bit => expand_2bit(block.data()),
+        DataType::CodeString4Bit => expand_4bit(block.data()),
+        DataType::CodeString8Bit => expand_8bit(block.data()),
         _ => Vec::new(),
     }
 }
@@ -327,7 +327,7 @@ fn expand_field(sub_blocks: &[PixelDataSubBlock]) -> (Vec<u8>, usize) {
     let mut row_width: Option<usize> = None;
 
     for block in sub_blocks {
-        if block.data_type == DataType::EndOfLine {
+        if block.data_type() == DataType::EndOfLine {
             let rl = row_pixels.len();
             if row_width.is_none() && rl > 0 {
                 row_width = Some(rl);

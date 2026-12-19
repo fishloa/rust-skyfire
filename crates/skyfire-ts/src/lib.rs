@@ -883,7 +883,7 @@ mod tests {
     }
 
     // ------------------------------------------------------------------
-    // france2-8s: 3 audio langs (fre/fra/qaa) + 2 DVB-sub tracks (#582)
+    // france2-8s: 3 audio langs (fre/fra/qaa) + 1 DVB-sub track (#582)
     // ------------------------------------------------------------------
 
     #[test]
@@ -934,11 +934,13 @@ mod tests {
             "must have language 'fra' or 'qad' in audio tracks, got {audio_langs:?}"
         );
 
-        // 2 DVB-subtitle tracks.
+        // PMT declares DVB-subtitle PIDs 0x8c and 0x8e, but in this clip 0x8e
+        // carries only padding_stream (0xBE) PES, which transmux 0.35.2 skips
+        // (rust-broadcast#5037), so only 0x8c yields a track.
         assert_eq!(
             subtitle_metas.len(),
-            2,
-            "france2-8s.ts must have exactly 2 DVB-subtitle tracks, got {}: {:?}",
+            1,
+            "france2-8s.ts must have exactly 1 DVB-subtitle track, got {}: {:?}",
             subtitle_metas.len(),
             subtitle_metas
         );
