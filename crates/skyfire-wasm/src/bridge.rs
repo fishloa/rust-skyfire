@@ -31,6 +31,8 @@ pub struct SkyfireBridge {
     demux: skyfire_ts::TsDemux,
     /// track_id → TrackMeta
     tracks: std::collections::HashMap<broadcast_core::ids::TrackId, TrackMeta>,
+    /// Subtitle services each program's PMT declares, idle ones included.
+    declared_subtitles: std::collections::BTreeMap<u16, Vec<TrackMeta>>,
     /// Track ID of the first video track seen.
     video_track_id: Option<broadcast_core::ids::TrackId>,
     /// Cached WebCodecs video config.
@@ -113,6 +115,7 @@ impl SkyfireBridge {
         Self {
             demux: skyfire_ts::TsDemux::new(PROFILE),
             tracks: std::collections::HashMap::new(),
+            declared_subtitles: std::collections::BTreeMap::new(),
             video_track_id: None,
             cached_video_config: None,
             selected_audio_pid: None,
@@ -299,9 +302,8 @@ impl SkyfireBridge {
         audio.sort_by_key(|a| a.pid);
 
         let mut subtitles: Vec<WasmSubtitleTrack> = self
-            .tracks
-            .values()
-            .filter(|m| matches!(m.kind, TrackKind::Subtitle(_)))
+            .subtitle_metas()
+            .into_iter()
             .map(|m| WasmSubtitleTrack {
                 pid: m.pid.unwrap_or(0),
                 kind: match m.kind {
@@ -431,6 +433,11 @@ impl SkyfireBridge {
         while let Some(ev) = self.demux.poll_event() {
             match ev {
                 DemuxEvent::TrackAdded(track) => self.on_track_added(track),
+                DemuxEvent::ProgramDeclared {
+                    program_number,
+                    components,
+                    ..
+                } => self.on_program_declared(program_number, &components),
                 DemuxEvent::TrackUpdated(track) => self.on_track_updated(track),
                 DemuxEvent::Sample {
                     track_id, sample, ..
@@ -684,11 +691,44 @@ impl SkyfireBridge {
         pid: Option<u16>,
     ) -> Option<dvb_subtitle::decoder::ServicePages> {
         let pid = pid?;
-        self.tracks
-            .values()
+        self.subtitle_metas()
+            .into_iter()
             .find(|m| m.pid == Some(pid))
             .and_then(|m| m.subtitle_service)
             .map(|s| s.pages)
+    }
+
+    /// Announced subtitle tracks, then declared services not yet announced.
+    fn subtitle_metas(&self) -> Vec<&TrackMeta> {
+        let mut metas: Vec<&TrackMeta> = self
+            .tracks
+            .values()
+            .filter(|m| matches!(m.kind, TrackKind::Subtitle(_)))
+            .collect();
+        for declared in self.declared_subtitles.values().flatten() {
+            if !metas.iter().any(|m| m.pid == declared.pid) {
+                metas.push(declared);
+            }
+        }
+        metas
+    }
+
+    fn on_program_declared(
+        &mut self,
+        program: transmux::ProgramNumber,
+        components: &[transmux::DeclaredComponent],
+    ) {
+        let declared: Vec<TrackMeta> = components
+            .iter()
+            .filter_map(skyfire_ts::declared_subtitle_meta)
+            .collect();
+        if let Some(meta) = declared
+            .iter()
+            .find(|m| m.pid.is_some() && m.pid == self.selected_subtitle_pid)
+        {
+            self.sync_subtitle_service(meta);
+        }
+        self.declared_subtitles.insert(program.value(), declared);
     }
 
     fn on_track_updated(&mut self, track: transmux::TrackSpec) {

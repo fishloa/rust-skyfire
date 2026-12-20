@@ -1333,3 +1333,25 @@ fn degradation_continuity_gap_resets_decoders_only() {
          (surviving dts/pts are still corrected, absolute values)"
     );
 }
+
+/// PID 0x8e is declared by the PMT but carries only padding, so transmux
+/// never announces it as a track; the picker still lists it from
+/// `ProgramDeclared`, with its subtitling-descriptor language.
+#[test]
+fn idle_declared_subtitle_service_is_listed() {
+    let data = load_fixture("france2-8s.ts");
+    let mut bridge = SkyfireBridge::new();
+    for chunk in data.chunks(4096) {
+        bridge.feed(chunk);
+    }
+    let tl = bridge.track_list().expect("track list");
+    let subs: Vec<(u16, Option<String>)> = tl
+        .subtitles
+        .iter()
+        .map(|s| (s.pid, s.language.clone()))
+        .collect();
+    assert_eq!(
+        subs,
+        vec![(0x8c, Some("fra".into())), (0x8e, Some("fra".into()))]
+    );
+}

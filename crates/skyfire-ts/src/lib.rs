@@ -274,16 +274,45 @@ pub fn track_meta(spec: &transmux::TrackSpec) -> TrackMeta {
         kind,
         language,
         timescale: spec.timescale.get(),
-        subtitle_service: subtitling
-            .filter(|_| kind == TrackKind::Subtitle(SubtitleKind::DvbSubtitles))
-            .map(|e| SubtitleService {
-                pages: dvb_subtitle::decoder::ServicePages {
-                    composition_page_id: e.composition_page_id,
-                    ancillary_page_id: e.ancillary_page_id,
-                },
-                hard_of_hearing: e.subtitling_type.is_hard_of_hearing(),
-            }),
+        subtitle_service: subtitle_service(kind, subtitling),
     }
+}
+
+/// [`TrackMeta`] for a DVB-subtitle stream a PMT declares, from
+/// `DemuxEvent::ProgramDeclared`: transmux announces such a track only once
+/// it carries data, but a player lists the service while it is idle too.
+/// Teletext is left out: the player has no teletext renderer.
+#[must_use]
+pub fn declared_subtitle_meta(component: &transmux::DeclaredComponent) -> Option<TrackMeta> {
+    let descriptors = DescriptorLoop::new(component.es_info_descriptors());
+    let kind = TrackKind::Subtitle(SubtitleKind::DvbSubtitles);
+    if subtitle_kind_from_descriptors(&descriptors) != Some(SubtitleKind::DvbSubtitles) {
+        return None;
+    }
+    let subtitling = subtitling_entry_from_descriptors(&descriptors);
+    Some(TrackMeta {
+        pid: Some(component.elementary_pid().value()),
+        kind,
+        language: language_from_descriptors(&descriptors)
+            .or_else(|| subtitling.as_ref().map(|e| e.language_code.get())),
+        timescale: 90_000,
+        subtitle_service: subtitle_service(kind, subtitling),
+    })
+}
+
+fn subtitle_service(
+    kind: TrackKind,
+    entry: Option<dvb_si::descriptors::subtitling::SubtitlingEntry>,
+) -> Option<SubtitleService> {
+    entry
+        .filter(|_| kind == TrackKind::Subtitle(SubtitleKind::DvbSubtitles))
+        .map(|e| SubtitleService {
+            pages: dvb_subtitle::decoder::ServicePages {
+                composition_page_id: e.composition_page_id,
+                ancillary_page_id: e.ancillary_page_id,
+            },
+            hard_of_hearing: e.subtitling_type.is_hard_of_hearing(),
+        })
 }
 
 /// The first entry of a DVB subtitling descriptor (tag 0x59), if present.
@@ -993,7 +1022,7 @@ mod tests {
     #[test]
     fn arte_subtitle_services_from_subtitling_descriptor() {
         // ffprobe marks only PID 261 hearing_impaired (subtitling_type 0x2x).
-        let subs: Vec<TrackMeta> = demux_fixture("streams/arte.ts")
+        let mut subs: Vec<TrackMeta> = demux_fixture("streams/arte.ts")
             .iter()
             .filter_map(|ev| match ev {
                 DemuxEvent::TrackAdded(t) => Some(track_meta(t)),
@@ -1001,6 +1030,7 @@ mod tests {
             })
             .filter(|m| m.kind == TrackKind::Subtitle(SubtitleKind::DvbSubtitles))
             .collect();
+        subs.sort_by_key(|m| m.pid);
         let hoh: Vec<(Option<u16>, bool)> = subs
             .iter()
             .map(|m| {
