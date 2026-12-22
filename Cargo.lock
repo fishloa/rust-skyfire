@@ -1389,9 +1389,9 @@ checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
 
 [[package]]
 name = "transmux"
-version = "0.35.3"
+version = "0.35.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "80fb19b14922a06b6c8223433a2eb7233c16d7f73b263713c408805540ea7d06"
+checksum = "81a0c183961b1252e3dbd4d0d0fd3f6fa25c52808b56501bb00deec4c7b86abd"
 dependencies = [
  "aes",
  "broadcast-bitstream",
