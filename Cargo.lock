@@ -1070,7 +1070,7 @@ checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
 
 [[package]]
 name = "skyfire-ac3"
-version = "0.5.5"
+version = "0.5.6"
 dependencies = [
  "oxideav-ac3",
  "oxideav-core",
@@ -1078,7 +1078,7 @@ dependencies = [
 
 [[package]]
 name = "skyfire-cli"
-version = "0.5.5"
+version = "0.5.6"
 dependencies = [
  "assert_cmd",
  "broadcast-core",
@@ -1091,7 +1091,7 @@ dependencies = [
 
 [[package]]
 name = "skyfire-core"
-version = "0.5.5"
+version = "0.5.6"
 dependencies = [
  "broadcast-core",
  "skyfire-ac3",
@@ -1102,7 +1102,7 @@ dependencies = [
 
 [[package]]
 name = "skyfire-hls"
-version = "0.5.5"
+version = "0.5.6"
 dependencies = [
  "broadcast-core",
  "skyfire-ts",
@@ -1111,14 +1111,14 @@ dependencies = [
 
 [[package]]
 name = "skyfire-mpa"
-version = "0.5.5"
+version = "0.5.6"
 dependencies = [
  "symphonia",
 ]
 
 [[package]]
 name = "skyfire-server"
-version = "0.5.5"
+version = "0.5.6"
 dependencies = [
  "axum",
  "clap",
@@ -1130,11 +1130,11 @@ dependencies = [
 
 [[package]]
 name = "skyfire-sync"
-version = "0.5.5"
+version = "0.5.6"
 
 [[package]]
 name = "skyfire-ts"
-version = "0.5.5"
+version = "0.5.6"
 dependencies = [
  "broadcast-bitstream",
  "broadcast-core",
@@ -1148,7 +1148,7 @@ dependencies = [
 
 [[package]]
 name = "skyfire-wasm"
-version = "0.5.5"
+version = "0.5.6"
 dependencies = [
  "broadcast-core",
  "dvb-subtitle",
