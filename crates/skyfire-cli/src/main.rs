@@ -8,8 +8,8 @@ use std::path::PathBuf;
 use clap::Parser;
 use serde::Serialize;
 use skyfire_ts::{
-    AudioCodec, DemuxEvent, TrackKind, TsDemux, VideoCodec, audio_codec_str, track_meta,
-    video_codec_str,
+    AudioCodec, DemuxEvent, TrackKind, TsDemux, VideoCodec, audio_codec_str,
+    declared_subtitle_meta, track_meta, video_codec_str,
 };
 use transmux::pipeline::CodecConfig;
 
@@ -213,7 +213,11 @@ fn probe_full(data: &[u8]) -> ProbeJson {
     let mut audio = Vec::new();
     let mut subtitle = Vec::new();
     let mut default_audio_pid = None;
+    let mut declared_subtitles = Vec::new();
     while let Some(ev) = demux.poll_event() {
+        if let DemuxEvent::ProgramDeclared { components, .. } = &ev {
+            declared_subtitles.extend(components.iter().filter_map(declared_subtitle_meta));
+        }
         if let DemuxEvent::TrackAdded(track) = ev {
             let meta = track_meta(&track);
             let pid = meta.pid.unwrap_or(0);
@@ -249,6 +253,17 @@ fn probe_full(data: &[u8]) -> ProbeJson {
             }
         }
     }
+    for meta in declared_subtitles {
+        let pid = meta.pid.unwrap_or(0);
+        if !subtitle.iter().any(|t: &TrackJson| t.pid == pid) {
+            subtitle.push(TrackJson {
+                pid,
+                codec: "DVBSUB".into(),
+                lang: lang_str(&meta),
+            });
+        }
+    }
+    subtitle.sort_by_key(|t| t.pid);
     ProbeJson {
         video,
         audio,

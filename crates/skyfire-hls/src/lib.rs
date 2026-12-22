@@ -63,6 +63,7 @@ pub struct HlsSession {
     seg: Option<StreamingTsHlsSegmenter>,
     // Track specs collected from TrackAdded, in arrival order.
     pending_specs: Vec<transmux::TrackSpec>,
+    declared_components: Vec<transmux::DeclaredComponent>,
     known_track_ids: Vec<TrackId>,
     video_track_id: Option<TrackId>,
     tracks_resolved: bool,
@@ -107,6 +108,7 @@ impl HlsSession {
             demux: TsDemux::new(PROFILE),
             seg: None,
             pending_specs: Vec::new(),
+            declared_components: Vec::new(),
             known_track_ids: Vec::new(),
             video_track_id: None,
             tracks_resolved: false,
@@ -235,6 +237,9 @@ impl HlsSession {
                             eprintln!("[skyfire-hls] segmenter add_track error: {e}");
                         }
                     }
+                }
+                DemuxEvent::ProgramDeclared { components, .. } => {
+                    self.declared_components = components;
                 }
                 DemuxEvent::TrackUpdated(_) => {}
                 DemuxEvent::Sample {
@@ -427,7 +432,9 @@ impl HlsSession {
             PendingLimits::for_profile(PROFILE),
             TsHlsTimings::for_profile(PROFILE),
         ) {
-            Ok(s) => s,
+            Ok(s) => s
+                .with_pid_policy(transmux::PidPolicy::Preserve)
+                .with_declared_components(self.declared_components.clone()),
             Err(_) => return,
         };
         self.seg = Some(seg);
